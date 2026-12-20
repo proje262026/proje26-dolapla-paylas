@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  # 1. KUTU: MySQL İlişkisel Veritabanı (Hafıza)
+  mysql:
+    image: mysql:8.0
+    container_name: dolap_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-guclu_root_sifresi_2026}
+      MYSQL_DATABASE: ${DB_NAME:-dolap_db}
+      MYSQL_USER: ${DB_USER:-dolap_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-dolap_sifre_2026}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 2. KUTU: Eclipse Mosquitto MQTT Broker (ESP32 Donanım Haberleşme Santrali)
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: dolap_mqtt
+    restart: unless-stopped
+    ports:
+      - "1883:1883"   # Standart MQTT portu (Test aşaması için)
+      - "8883:8883"   # MQTTS / TLS şifreli port (ESP32 canlı entegrasyonu için)
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+
+  # 3. KUTU: Node.js RESTful API (İş Mantığı, Kota, Beta İtibar ve Eşleştirme Beyni)
+  api:
+    build: ./api
+    container_name: dolap_api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DB_HOST: mysql
+      DB_USER: ${DB_USER:-dolap_user}
+      DB_PASSWORD: ${DB_PASSWORD:-dolap_sifre_2026}
+      DB_NAME: ${DB_NAME:-dolap_db}
+      MQTT_URL: mqtt://mosquitto:1883
+      EMAIL_HASH_SALT: ${EMAIL_HASH_SALT:-estu_tubitak_2209a_gizli_tuz_2026}
+
+volumes:
+  mysql_data:
+  mosquitto_data:
+  mosquitto_log:

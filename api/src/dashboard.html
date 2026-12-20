@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>proje26 — Akıllı Dolap Yönetim Paneli</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --pale-blue: #eef5fc;
+      --pale-blue-border: #cde0f5;
+      --border: #d4dce6;
+      --text: #1e293b;
+      --muted: #64748b;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --green-soft: #dcfce7;
+      --yellow: #eab308;
+      --yellow-soft: #fef9c3;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--pale-blue);
+      border: 1px solid var(--pale-blue-border);
+      padding: 14px 20px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      gap: 12px;
+    }
+    .header h1 { font-size: 1.15rem; font-weight: 700; color: #0f172a; }
+    .header p { font-size: 0.82rem; color: var(--muted); }
+    .badges { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .badge {
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: #ffffff;
+      border: 1px solid #bbf7d0;
+      color: #15803d;
+    }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      font-weight: 600;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: background 0.12s, filter 0.12s;
+    }
+    .btn:hover:not(:disabled) { filter: brightness(0.95); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--green); color: #ffffff; }
+    .btn-green { background: var(--green); color: #ffffff; }
+    .btn-amber { background: var(--yellow); color: #1e293b; }
+    .btn-danger { background: var(--red); color: #ffffff; }
+    .btn-blue { background: var(--blue); color: #ffffff; }
+    .btn-outline { background: #ffffff; color: #334155; border: 1px solid var(--border); }
+    .btn-outline:hover:not(:disabled) { background: #f1f5f9; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+    }
+    .card-blue {
+      background: var(--pale-blue);
+      border-color: var(--pale-blue-border);
+    }
+    .card h2 {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: #0f172a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .locker-box {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      background: #ffffff;
+    }
+    .locker-box.AVAILABLE { border-left-color: var(--green); }
+    .locker-box.WAITING_DROP { border-left-color: var(--yellow); }
+    .locker-box.OCCUPIED { border-left-color: var(--blue); }
+    .locker-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .pill-green { background: var(--green-soft); color: #166534; }
+    .pill-amber { background: var(--yellow-soft); color: #854d0e; }
+    .pill-blue { background: #dbeafe; color: #1e40af; }
+    .pill-red { background: var(--red-soft); color: #991b1b; }
+
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 0.8rem; color: #475569; margin-bottom: 4px; font-weight: 500; }
+    input, select {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text);
+      font-size: 0.88rem;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+    }
+    .pass-wrapper { position: relative; display: flex; align-items: center; }
+    .pass-wrapper input { padding-right: 42px; }
+    .eye-btn {
+      position: absolute;
+      right: 6px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .eye-btn:hover { color: var(--text); background: #f1f5f9; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 8px; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+    th { color: #475569; font-weight: 600; background: #f8fafc; }
+    code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-size: 0.78rem; color: #334155; }
+
+    .alert-box { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 0.86rem; display: none; }
+    .alert-success { background: var(--green-soft); border: 1px solid #86efac; color: #166534; display: block; }
+    .timer-big { font-size: 1.15rem; font-weight: 700; color: #b45309; font-family: monospace; }
+
+    /* ORTA MODAL */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 20px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-box {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--red);
+      border-radius: 10px;
+      max-width: 450px;
+      width: 100%;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+    }
+    .modal-title { font-size: 1.05rem; font-weight: 700; color: #991b1b; margin-bottom: 10px; }
+    .modal-text { font-size: 0.9rem; color: var(--text); margin-bottom: 18px; line-height: 1.5; }
+
+    /* GİRİŞ EKRANI */
+    .login-wrapper {
+      min-height: 85vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .login-card {
+      background: var(--pale-blue);
+      border: 1px solid var(--pale-blue-border);
+      border-radius: 12px;
+      max-width: 390px;
+      width: 100%;
+      padding: 26px;
+    }
+    .inner-item {
+      background: var(--pale-blue);
+      border: 1px solid var(--pale-blue-border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .sub-panel {
+      margin-top: 10px;
+      padding: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HATA MODALI -->
+  <div id="errorModal" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-title">Uyarı</div>
+      <div id="errorModalText" class="modal-text"></div>
+      <button id="errorModalBtn" class="btn btn-danger" style="width:100%; padding:9px;" onclick="closeErrorModal()">Anladım</button>
+    </div>
+  </div>
+
+  <!-- ŞİFRE DEĞİŞTİRME MODALI -->
+  <div id="credModal" class="modal-overlay">
+    <div class="modal-box" style="border-top-color: var(--blue); text-align: left;">
+      <div class="modal-title" style="color: #0f172a; text-align:center;">Yönetici Bilgilerini Güncelle</div>
+      <div class="form-group">
+        <label>Kullanıcı Adı</label>
+        <input type="text" id="newAdminUser" />
+      </div>
+      <div class="form-group">
+        <label>Mevcut Şifre</label>
+        <div class="pass-wrapper">
+          <input type="password" id="curAdminPass" placeholder="Mevcut şifre" />
+          <button type="button" class="eye-btn" onclick="togglePassVisibility('curAdminPass', this)" title="Göster/Gizle"></button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Yeni Şifre</label>
+        <div class="pass-wrapper">
+          <input type="password" id="newAdminPass" placeholder="En az 4 karakter" onkeydown="if(event.key==='Enter') updateAdminCredentials()" />
+          <button type="button" class="eye-btn" onclick="togglePassVisibility('newAdminPass', this)" title="Göster/Gizle"></button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Yeni Şifre (Tekrar)</label>
+        <div class="pass-wrapper">
+          <input type="password" id="newAdminPassConfirm" placeholder="Yeni şifreyi tekrar girin" onkeydown="if(event.key==='Enter') updateAdminCredentials()" />
+          <button type="button" class="eye-btn" onclick="togglePassVisibility('newAdminPassConfirm', this)" title="Göster/Gizle"></button>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:14px;">
+        <button class="btn btn-outline" style="flex:1;" onclick="document.getElementById('credModal').classList.remove('active')">İptal</button>
+        <button class="btn btn-green" style="flex:1;" onclick="updateAdminCredentials()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMTP MAİL AYARLARI MODALI -->
+  <div id="smtpModal" class="modal-overlay">
+    <div class="modal-box" style="border-top-color: var(--blue); max-width: 460px; text-align: left;">
+      <div class="modal-title" style="color: #0f172a; text-align:center;">Mail Gönderim Ayarları (SMTP)</div>
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
+        Öğrencilerin @ogr.eskisehir.edu.tr adreslerine doğrulama kodu göndermek için bir Gmail adresi ve 16 haneli Google Uygulama Şifresi giriniz.
+      </p>
+      <div class="form-group">
+        <label>SMTP Sunucusu</label>
+        <input type="text" id="smtpHost" value="smtp.gmail.com" />
+      </div>
+      <div class="form-group">
+        <label>Port</label>
+        <input type="number" id="smtpPort" value="465" />
+      </div>
+      <div class="form-group">
+        <label>Gönderen E-Posta (Gmail)</label>
+        <input type="email" id="smtpUser" placeholder="ornek@gmail.com" />
+      </div>
+      <div class="form-group">
+        <label>Google Uygulama Şifresi (16 hane)</label>
+        <div class="pass-wrapper">
+          <input type="password" id="smtpPass" placeholder="xxxx xxxx xxxx xxxx" onkeydown="if(event.key==='Enter') saveSmtpSettings()" />
+          <button type="button" class="eye-btn" onclick="togglePassVisibility('smtpPass', this)" title="Göster/Gizle"></button>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:14px;">
+        <button class="btn btn-outline" style="flex:1;" onclick="document.getElementById('smtpModal').classList.remove('active')">İptal</button>
+        <button class="btn btn-green" style="flex:1;" onclick="saveSmtpSettings()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KVKK METNİ MODALI -->
+  <div id="kvkkModal" class="modal-overlay">
+    <div class="modal-box" style="border-top-color: var(--blue); max-width: 620px; text-align: left;">
+      <div class="modal-title" id="kvkkModalTitle" style="color: #0f172a; text-align:center;">KVKK Aydınlatma Metni</div>
+      <div id="kvkkModalBody" style="max-height: 55vh; overflow-y: auto; padding-right: 6px; font-size: 0.85rem; color: #334155; line-height: 1.55; margin-bottom: 16px;">
+        Yükleniyor...
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-outline" style="flex:1;" onclick="document.getElementById('kvkkModal').classList.remove('active')">Kapat</button>
+        <button class="btn btn-green" style="flex:1;" onclick="acceptKvkkFromModal()">Okudum, Onaylıyorum</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- YÖNETİCİ GİRİŞ EKRANI -->
+  <div id="loginScreen" class="login-wrapper">
+    <div class="login-card">
+      <div style="margin-bottom:18px;">
+        <h1 style="font-size:1.2rem; color:#0f172a;">proje26 — Yönetici Girişi</h1>
+        <p style="font-size:0.82rem; color:var(--muted); margin-top:3px;">Akıllı Dolap Yönetim Paneli</p>
+      </div>
+      <div class="form-group">
+        <label>Kullanıcı Adı</label>
+        <input type="text" id="loginUsername" placeholder="Kullanıcı adı" onkeydown="if(event.key==='Enter') doAdminLogin()" />
+      </div>
+      <div class="form-group">
+        <label>Şifre</label>
+        <div class="pass-wrapper">
+          <input type="password" id="loginPassword" placeholder="Şifre" onkeydown="if(event.key==='Enter') doAdminLogin()" />
+          <button type="button" class="eye-btn" onclick="togglePassVisibility('loginPassword', this)" title="Göster/Gizle"></button>
+        </div>
+      </div>
+      <button class="btn btn-green" style="width:100%; padding:10px; margin-top:8px;" onclick="doAdminLogin()">Giriş Yap</button>
+    </div>
+  </div>
+
+  <!-- ANA YÖNETİCİ PANELİ -->
+  <div id="dashboardScreen" style="display:none;">
+    <div class="header">
+      <div>
+        <h1>proje26 — Dolapla Paylaş</h1>
+        <p>Akıllı Dolap Yönetim Paneli</p>
+      </div>
+      <div class="badges">
+        <span class="badge">MySQL: Bağlı</span>
+        <span class="badge">MQTT: Bağlı</span>
+        <span class="badge" id="smtpBadge" style="border-color:#fde047; color:#854d0e;">SMTP: Ayarlanmadı</span>
+        <button class="btn btn-outline" onclick="openSmtpModal()">Mail Ayarları</button>
+        <button class="btn btn-outline" onclick="openCredModal()">Şifre Değiştir (<span id="adminNameLabel">bora</span>)</button>
+        <button class="btn btn-danger" onclick="resetAll()">Veritabanını Sıfırla</button>
+        <button class="btn btn-outline" onclick="doAdminLogout()">Çıkış</button>
+      </div>
+    </div>
+
+    <div id="globalAlert" class="alert-box"></div>
+
+    <div class="card card-blue">
+      <h2>
+        <span>Dolap Bölmeleri</span>
+        <span style="font-size:0.76rem; color:var(--muted); font-weight:500;">Canlı durum</span>
+      </h2>
+      <div class="grid-3" id="lockersContainer"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="margin-bottom:0;">
+        <h2>1. Öğrenci Kaydı</h2>
+        <div class="form-group">
+          <label>Kurumsal E-Posta (@ogr.eskisehir.edu.tr)</label>
+          <input type="email" id="regEmail" placeholder="ornek@ogr.eskisehir.edu.tr" onkeydown="if(event.key==='Enter') requestEmailVerification()" />
+        </div>
+        <div class="form-group">
+          <label>Takma Ad</label>
+          <input type="text" id="regNickname" placeholder="Takma ad" onkeydown="if(event.key==='Enter') requestEmailVerification()" />
+        </div>
+        <div class="form-group" style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+          <input type="checkbox" id="regKvkk" style="width:auto;" />
+          <label for="regKvkk" style="margin:0; color:var(--text); font-weight:400;">
+            <a href="#" onclick="openKvkkModal(); return false;" style="color:var(--blue); text-decoration:underline; font-weight:600;">KVKK Aydınlatma Metnini</a> okudum, onaylıyorum.
+          </label>
+        </div>
+        <button class="btn btn-green" id="sendCodeBtn" style="width:100%;" onclick="requestEmailVerification()">Doğrulama Kodu Gönder</button>
+
+        <div id="verifyCodeBox" class="sub-panel" style="display:none; border-color:#93c5fd; background:#eff6ff;">
+          <div style="font-size:0.84rem; color:#1e3a8a; margin-bottom:4px;">
+            <strong id="verifyEmailLabel"></strong> adresine 6 haneli kod gönderildi.
+            Kalan süre: <strong id="verifyTimerLabel" style="font-family:monospace;">15:00</strong>
+          </div>
+          <div style="font-size:0.76rem; color:#475569; margin-bottom:8px;">
+            Gelen kutusunda görünmüyorsa Gereksiz/Spam klasörünü kontrol edin.
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="text" id="verifyCodeInput" placeholder="6 haneli doğrulama kodu" maxlength="6" onkeydown="if(event.key==='Enter') completeVerifiedRegister()" />
+            <button class="btn btn-green" style="white-space:nowrap;" onclick="completeVerifiedRegister()">Doğrula ve Kayıt Ol</button>
+            <button class="btn btn-outline" onclick="cancelVerification()">İptal</button>
+          </div>
+        </div>
+
+        <h2 style="margin-top:20px;">Kayıtlı Öğrenciler</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Takma Ad</th><th>scrypt Özet</th><th>r</th><th>s</th><th>İtibar (R)</th><th>Açık Talep</th><th>Kota</th></tr></thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <h2>2. Malzeme İlanı Aç</h2>
+        <div class="form-group">
+          <label>Bağışçı Öğrenci</label>
+          <select id="donorSelect"><option value="">Önce öğrenci ekleyin</option></select>
+        </div>
+        <div class="form-group">
+          <label>Malzeme Adı</label>
+          <input type="text" id="itemTitle" placeholder="Örn: Dijital Multimetre, Arduino Uno" onkeydown="if(event.key==='Enter') createItem()" />
+        </div>
+        <div class="form-group">
+          <label>Malzeme Durumu</label>
+          <select id="itemCondition">
+            <option value="çok iyi">Çok İyi</option>
+            <option value="iyi" selected>İyi</option>
+            <option value="orta">Orta</option>
+            <option value="meh">Meh</option>
+            <option value="kötü">Kötü</option>
+          </select>
+        </div>
+        <button class="btn btn-amber" style="width:100%;" onclick="createItem()">İlan Aç ve Bölme Ayır</button>
+
+        <h2 style="margin-top:20px;">3. Dolaptaki İlanlar</h2>
+        <div class="form-group">
+          <label>Talep Eden Öğrenci</label>
+          <select id="receiverSelect"><option value="">Öğrenci seçin</option></select>
+        </div>
+        <div class="form-group">
+          <label>Kullanım Amacı</label>
+          <input type="text" id="usagePurpose" value="Bitirme projesi devre ölçümleri için" />
+        </div>
+        <div id="availableItemsBox"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Aktif İşlemler</h2>
+      <div id="transactionsContainer"></div>
+    </div>
+
+    <div class="card">
+      <h2>MQTT Kayıtları</h2>
+      <table>
+        <thead><tr><th>Saat</th><th>Yön</th><th>Topic</th><th>Mesaj</th></tr></thead>
+        <tbody id="mqttLogsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const EYE_OPEN_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE_OFF_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+    function initEyeIcons() {
+      document.querySelectorAll('.eye-btn').forEach(btn => { btn.innerHTML = EYE_OPEN_SVG; });
+    }
+    initEyeIcons();
+
+    let adminToken = localStorage.getItem('dolap_admin_token') || '';
+    let adminUsername = localStorage.getItem('dolap_admin_user') || 'bora';
+    let lastUserIds = null;
+    let lastTxStructureKey = null;
+    let previouslyFocusedElement = null;
+
+    function showAlert(msg, isError = false) {
+      if (isError) {
+        previouslyFocusedElement = document.activeElement;
+        document.getElementById('errorModalText').innerText = msg;
+        document.getElementById('errorModal').classList.add('active');
+        document.getElementById('errorModalBtn').focus();
+      } else {
+        const box = document.getElementById('globalAlert');
+        box.className = 'alert-box alert-success';
+        box.innerText = msg;
+        setTimeout(() => { box.className = 'alert-box'; }, 6500);
+      }
+    }
+
+    function closeErrorModal() {
+      document.getElementById('errorModal').classList.remove('active');
+      if (previouslyFocusedElement && typeof previouslyFocusedElement.focus === 'function') {
+        previouslyFocusedElement.focus();
+      }
+    }
+
+    async function openKvkkModal() {
+      document.getElementById('kvkkModal').classList.add('active');
+      const bodyEl = document.getElementById('kvkkModalBody');
+      try {
+        const { data } = await api('GET', '/api/kvkk/text');
+        document.getElementById('kvkkModalTitle').innerText = data.title;
+        bodyEl.innerHTML = data.sections.map(s => `
+          <div style="margin-bottom:12px;">
+            <strong style="color:#0f172a; display:block; margin-bottom:3px;">${s.heading}</strong>
+            <p style="color:#334155;">${s.body}</p>
+          </div>
+        `).join('');
+      } catch (e) {
+        bodyEl.innerText = 'KVKK metni yüklenemedi.';
+      }
+    }
+
+    function acceptKvkkFromModal() {
+      document.getElementById('regKvkk').checked = true;
+      document.getElementById('kvkkModal').classList.remove('active');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      const modal = document.getElementById('errorModal');
+      if (modal.classList.contains('active') && (e.key === 'Escape' || e.key === 'Enter')) {
+        e.preventDefault();
+        closeErrorModal();
+      }
+    });
+
+    function fmtMMSS(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    function fmtHHMMSS(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    async function api(method, path, body) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (adminToken) headers['x-admin-token'] = adminToken;
+      const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+      return { status: res.status, data: await res.json() };
+    }
+
+    async function doAdminLogin() {
+      const username = document.getElementById('loginUsername').value;
+      const password = document.getElementById('loginPassword').value;
+      const { status, data } = await api('POST', '/api/admin/login', { username, password });
+      if (status === 200 && data.token) {
+        adminToken = data.token;
+        adminUsername = data.username;
+        localStorage.setItem('dolap_admin_token', adminToken);
+        localStorage.setItem('dolap_admin_user', adminUsername);
+        document.getElementById('adminNameLabel').innerText = adminUsername;
+        document.getElementById('loginPassword').value = '';
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('dashboardScreen').style.display = 'block';
+        lastUserIds = null;
+        lastTxStructureKey = null;
+        refreshOverview();
+      } else {
+        showAlert(data.error || 'Giriş başarısız.', true);
+      }
+    }
+
+    async function doAdminLogout() {
+      await api('POST', '/api/admin/logout');
+      adminToken = '';
+      localStorage.removeItem('dolap_admin_token');
+      document.getElementById('dashboardScreen').style.display = 'none';
+      document.getElementById('loginScreen').style.display = 'flex';
+    }
+
+    function openCredModal() {
+      document.getElementById('newAdminUser').value = adminUsername;
+      const curEl = document.getElementById('curAdminPass');
+      const newEl = document.getElementById('newAdminPass');
+      const confEl = document.getElementById('newAdminPassConfirm');
+      curEl.value = '';
+      newEl.value = '';
+      confEl.value = '';
+      curEl.type = 'password';
+      newEl.type = 'password';
+      confEl.type = 'password';
+      initEyeIcons();
+      document.getElementById('credModal').classList.add('active');
+    }
+
+    function togglePassVisibility(inputId, btnEl) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btnEl.innerHTML = EYE_OFF_SVG;
+      } else {
+        inp.type = 'password';
+        btnEl.innerHTML = EYE_OPEN_SVG;
+      }
+      inp.focus();
+    }
+
+    async function updateAdminCredentials() {
+      const new_username = document.getElementById('newAdminUser').value;
+      const current_password = document.getElementById('curAdminPass').value;
+      const new_password = document.getElementById('newAdminPass').value;
+      const confirm_password = document.getElementById('newAdminPassConfirm').value;
+
+      if (new_password !== confirm_password) {
+        showAlert('Yeni girdiğiniz iki şifre birbiriyle eşleşmiyor.', true);
+        return;
+      }
+
+      const { status, data } = await api('POST', '/api/admin/change-credentials', { new_username, current_password, new_password });
+      if (status === 200) {
+        adminUsername = data.username;
+        localStorage.setItem('dolap_admin_user', adminUsername);
+        document.getElementById('adminNameLabel').innerText = adminUsername;
+        document.getElementById('credModal').classList.remove('active');
+        showAlert(data.message);
+      } else {
+        showAlert(data.error, true);
+      }
+    }
+
+    async function resetAll() {
+      const { data } = await api('POST', '/api/test/reset-all');
+      lastUserIds = null;
+      lastTxStructureKey = null;
+      document.getElementById('transactionsContainer').innerHTML = '<p style="color:var(--muted); font-size:0.84rem;">Aktif işlem yok.</p>';
+      showAlert(data.message);
+      refreshOverview();
+    }
+
+    let activeVerificationId = '';
+    let verifyCountdownTimer = null;
+    let verifyDeadlineMs = 0;
+
+    async function openSmtpModal() {
+      const { status, data } = await api('GET', '/api/admin/smtp');
+      if (status === 200) {
+        document.getElementById('smtpHost').value = data.smtp_host || 'smtp.gmail.com';
+        document.getElementById('smtpPort').value = data.smtp_port || 465;
+        document.getElementById('smtpUser').value = data.smtp_user || '';
+      }
+      const passEl = document.getElementById('smtpPass');
+      passEl.value = '';
+      passEl.type = 'password';
+      initEyeIcons();
+      document.getElementById('smtpModal').classList.add('active');
+    }
+
+    async function saveSmtpSettings() {
+      const smtp_host = document.getElementById('smtpHost').value;
+      const smtp_port = document.getElementById('smtpPort').value;
+      const smtp_user = document.getElementById('smtpUser').value;
+      const smtp_pass = document.getElementById('smtpPass').value;
+      const { status, data } = await api('POST', '/api/admin/smtp', { smtp_host, smtp_port, smtp_user, smtp_pass });
+      if (status === 200) {
+        document.getElementById('smtpModal').classList.remove('active');
+        showAlert(data.message);
+        refreshOverview();
+      } else {
+        showAlert(data.error, true);
+      }
+    }
+
+    function cancelVerification() {
+      activeVerificationId = '';
+      if (verifyCountdownTimer) { clearInterval(verifyCountdownTimer); verifyCountdownTimer = null; }
+      document.getElementById('verifyCodeBox').style.display = 'none';
+      document.getElementById('verifyCodeInput').value = '';
+    }
+
+    async function requestEmailVerification() {
+      const email = document.getElementById('regEmail').value;
+      const nickname = document.getElementById('regNickname').value;
+      const kvkk_consent = document.getElementById('regKvkk').checked;
+      const btn = document.getElementById('sendCodeBtn');
+      btn.disabled = true;
+      btn.innerText = 'Mail gönderiliyor...';
+      try {
+        const { status, data } = await api('POST', '/api/auth/request-verification', { email, nickname, kvkk_consent });
+        if (status === 200 && data.verification_id) {
+          activeVerificationId = data.verification_id;
+          verifyDeadlineMs = Date.now() + (data.expires_in_seconds || 900) * 1000;
+          document.getElementById('verifyTimerLabel').innerText = fmtMMSS(data.expires_in_seconds || 900);
+          document.getElementById('verifyEmailLabel').innerText = data.masked_email || email;
+          document.getElementById('verifyCodeBox').style.display = 'block';
+          document.getElementById('verifyCodeInput').value = '';
+          document.getElementById('verifyCodeInput').focus();
+          if (verifyCountdownTimer) clearInterval(verifyCountdownTimer);
+          verifyCountdownTimer = setInterval(() => {
+            const rem = Math.max(0, Math.ceil((verifyDeadlineMs - Date.now()) / 1000));
+            document.getElementById('verifyTimerLabel').innerText = fmtMMSS(rem);
+            if (rem <= 0) {
+              clearInterval(verifyCountdownTimer);
+              verifyCountdownTimer = null;
+            }
+          }, 1000);
+          showAlert(data.message);
+        } else {
+          showAlert(data.error || 'Doğrulama kodu gönderilemedi.', true);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Doğrulama Kodu Gönder';
+      }
+    }
+
+    async function completeVerifiedRegister() {
+      const code = document.getElementById('verifyCodeInput').value;
+      if (!activeVerificationId) {
+        showAlert('Önce okul e-postanıza doğrulama kodu gönderiniz.', true);
+        return;
+      }
+      const { status, data } = await api('POST', '/api/auth/verify-register', {
+        verification_id: activeVerificationId,
+        code
+      });
+      if (status === 201) {
+        cancelVerification();
+        document.getElementById('regEmail').value = '';
+        document.getElementById('regNickname').value = '';
+        showAlert(data.message);
+        refreshOverview();
+      } else {
+        showAlert(data.error, true);
+        if (status === 410 || status === 429) cancelVerification();
+      }
+    }
+
+    async function createItem() {
+      const donor_anonim_id = document.getElementById('donorSelect').value;
+      const title = document.getElementById('itemTitle').value;
+      const item_condition = document.getElementById('itemCondition').value;
+      const { status, data } = await api('POST', '/api/items', { donor_anonim_id, title, item_condition });
+      if (status === 201) {
+        showAlert(data.message);
+        document.getElementById('itemTitle').value = '';
+        lastTxStructureKey = null;
+        refreshOverview();
+      } else showAlert(data.error, true);
+    }
+
+    async function requestOtp(txId) {
+      const { status, data } = await api('POST', `/api/transactions/${txId}/request-otp`);
+      if (status === 200) {
+        showAlert(`5 dakikalık OTP üretildi: ${data.otp_info.otp_code}`);
+        lastTxStructureKey = null;
+        await refreshOverview();
+        const inp = document.getElementById(`otp_input_${txId}`);
+        if (inp) inp.focus();
+      } else showAlert(data.error, true);
+    }
+
+    async function startReturn(txId) {
+      const { status, data } = await api('POST', `/api/transactions/${txId}/start-return`);
+      if (status === 200) {
+        showAlert(data.message);
+        lastTxStructureKey = null;
+        await refreshOverview();
+        const inp = document.getElementById(`otp_input_${txId}`);
+        if (inp) inp.focus();
+      } else showAlert(data.error, true);
+    }
+
+    async function simulateReturnOverdue(txId) {
+      const { status, data } = await api('POST', `/api/transactions/${txId}/simulate-return-overdue`);
+      if (status === 200) {
+        lastTxStructureKey = null;
+        showAlert(data.message, true);
+        refreshOverview();
+      } else showAlert(data.error, true);
+    }
+
+    async function unlockLocker(txId) {
+      const input = document.getElementById(`otp_input_${txId}`);
+      const val = input ? input.value : '';
+      const { status, data } = await api('POST', '/api/lockers/unlock', { transaction_id: txId, otp_code: val });
+      if (status === 200) {
+        showAlert(data.message);
+        lastTxStructureKey = null;
+      } else {
+        if (input) input.value = '';
+        showAlert(data.error, true);
+      }
+      refreshOverview();
+    }
+
+    async function closeDoor(txId) {
+      const { status, data } = await api('POST', '/api/lockers/close-door', { transaction_id: txId });
+      showAlert(data.message || data.error, status !== 200);
+      lastTxStructureKey = null;
+      refreshOverview();
+    }
+
+    async function withdrawRequest(txId) {
+      const { status, data } = await api('POST', `/api/transactions/${txId}/withdraw-request`);
+      showAlert(data.message || data.error, status !== 200);
+      lastTxStructureKey = null;
+      refreshOverview();
+    }
+
+    async function requestItem(itemId) {
+      const requester_anonim_id = document.getElementById('receiverSelect').value;
+      const usage_purpose = document.getElementById('usagePurpose').value;
+      const { status, data } = await api('POST', `/api/items/${itemId}/request`, { requester_anonim_id, usage_purpose });
+      showAlert(status === 200 && data.approved ? data.message : `Talep reddedildi: ${data.rejection_reason || data.error}`, status !== 200);
+      lastTxStructureKey = null;
+      refreshOverview();
+    }
+
+    async function toggleEsp32(compId) {
+      const { data } = await api('POST', `/api/lockers/${compId}/toggle-esp32`);
+      showAlert(data.message, !data.esp32_online);
+      refreshOverview();
+    }
+
+    async function reportIssue(txId) {
+      const { status, data } = await api('POST', '/api/issues/report', { transaction_id: txId });
+      if (status === 201) {
+        lastTxStructureKey = null;
+        showAlert(data.message);
+        refreshOverview();
+      } else {
+        showAlert(data.error, true);
+      }
+    }
+
+    async function refreshOverview() {
+      if (!adminToken) {
+        document.getElementById('dashboardScreen').style.display = 'none';
+        document.getElementById('loginScreen').style.display = 'flex';
+        return;
+      }
+      try {
+        const { status, data } = await api('GET', '/api/overview');
+        if (status === 401) {
+          adminToken = '';
+          localStorage.removeItem('dolap_admin_token');
+          document.getElementById('dashboardScreen').style.display = 'none';
+          document.getElementById('loginScreen').style.display = 'flex';
+          return;
+        }
+
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('dashboardScreen').style.display = 'block';
+        document.getElementById('adminNameLabel').innerText = adminUsername;
+
+        const smtpBadge = document.getElementById('smtpBadge');
+        if (smtpBadge) {
+          if (data.smtpConfigured) {
+            smtpBadge.innerText = 'SMTP: Aktif';
+            smtpBadge.style.borderColor = '#bbf7d0';
+            smtpBadge.style.color = '#15803d';
+          } else {
+            smtpBadge.innerText = 'SMTP: Ayarlanmadı';
+            smtpBadge.style.borderColor = '#fde047';
+            smtpBadge.style.color = '#854d0e';
+          }
+        }
+
+        document.getElementById('lockersContainer').innerHTML = data.lockers.map(l => {
+          const stText = l.status === 'AVAILABLE' ? 'Boş' : l.status === 'WAITING_DROP' ? 'Bırakma Bekleniyor' : 'Dolu';
+          const stClass = l.status === 'AVAILABLE' ? 'pill-green' : l.status === 'WAITING_DROP' ? 'pill-amber' : 'pill-blue';
+          const doorHtml = l.door_state === 'OPEN'
+            ? `<span class="status-pill pill-red">Kapak Açık — ${fmtMMSS(l.door_remaining_seconds)}</span>`
+            : `<span class="status-pill pill-green">Kapak Kapalı</span>`;
+          return `
+            <div class="locker-box ${l.status}">
+              <div class="locker-title"><span>Bölme #${l.compartment_id}</span><span class="status-pill ${stClass}">${stText}</span></div>
+              <div style="margin-bottom:8px;">${doorHtml}</div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+                <span style="color:${l.esp32_online ? '#15803d' : '#b91c1c'}; font-size:0.78rem; font-weight:600;">${l.esp32_online ? 'ESP32 Bağlı' : 'ESP32 Kopuk'}</span>
+                <button class="btn btn-outline" style="padding:4px 9px; font-size:0.75rem;" onclick="toggleEsp32(${l.compartment_id})">${l.esp32_online ? 'Bağlantıyı Kes' : 'Bağlantıyı Aç'}</button>
+              </div>
+            </div>`;
+        }).join('');
+
+        document.getElementById('usersTableBody').innerHTML = data.users.length === 0
+          ? '<tr><td colspan="7" style="color:var(--muted);">Henüz kayıtlı öğrenci yok.</td></tr>'
+          : data.users.map(u => `<tr><td><strong>${u.nickname}</strong></td><td><code>${u.email_hash_short}...</code></td><td style="color:#15803d; font-weight:700;">${u.r_success}</td><td style="color:#b91c1c; font-weight:700;">${u.s_fail}</td><td><span class="status-pill pill-green">${u.reputation_R}</span></td><td>${u.active_requests_count}/2</td><td>${u.semester_used_quota}/<strong>${u.semester_quota_limit}</strong></td></tr>`).join('');
+
+        const currentUserIds = data.users.map(u => u.anonim_id).join(',');
+        if (currentUserIds !== lastUserIds) {
+          lastUserIds = currentUserIds;
+          const opts = data.users.map(u => `<option value="${u.anonim_id}">${u.nickname} — R:${u.reputation_R}, Kota:${u.semester_used_quota}/${u.semester_quota_limit}</option>`).join('');
+          document.getElementById('donorSelect').innerHTML = opts || '<option value="">Önce öğrenci ekleyin</option>';
+          document.getElementById('receiverSelect').innerHTML = opts || '<option value="">Öğrenci seçin</option>';
+          if (data.users.length >= 2) document.getElementById('receiverSelect').value = data.users[1].anonim_id;
+        }
+
+        const openItems = data.items.filter(i => i.status === 'IN_LOCKER_OPEN');
+        document.getElementById('availableItemsBox').innerHTML = openItems.length === 0
+          ? '<p style="color:var(--muted); font-size:0.83rem; margin-top:8px;">Şu an dolapta talep bekleyen ilan yok.</p>'
+          : openItems.map(i => `<div class="inner-item" style="margin-top:10px; margin-bottom:0; display:flex; justify-content:space-between; align-items:center; gap:10px;"><div><strong>#${i.item_id} ${i.title}</strong> <span class="status-pill pill-amber">${i.item_condition}</span><div style="font-size:0.78rem; color:var(--muted);">Bağışçı: ${i.donor_nickname} | Bölme #${i.compartment_id}</div></div><button class="btn btn-green" onclick="requestItem(${i.item_id})">Talep Et</button></div>`).join('');
+
+        const activeTransactions = data.transactions.filter(t =>
+          ['WAITING_DROP', 'WAITING_PICKUP', 'IN_USE_BY_RECEIVER', 'WAITING_RETURN_DROP'].includes(t.phase)
+        );
+
+        const txStructureKey = activeTransactions.map(t => {
+          const locker = data.lockers.find(l => l.compartment_id === t.compartment_id);
+          const isDoorOpen = locker && locker.door_state === 'OPEN';
+          const hasActiveOtp = Boolean(t.otp_code && t.otp_remaining_seconds > 0);
+          return `${t.transaction_id}:${t.phase}:${isDoorOpen}:${hasActiveOtp}:${t.otp_code || ''}:${t.issue_reported}:${t.overdue_penalty_applied}`;
+        }).join('|');
+
+        if (txStructureKey !== lastTxStructureKey) {
+          lastTxStructureKey = txStructureKey;
+          document.getElementById('transactionsContainer').innerHTML = activeTransactions.length === 0
+            ? '<p style="color:var(--muted); font-size:0.84rem;">Aktif işlem yok.</p>'
+            : activeTransactions.map(t => {
+              const locker = data.lockers.find(l => l.compartment_id === t.compartment_id);
+              const isDoorOpen = locker && locker.door_state === 'OPEN';
+              const roleText = t.phase === 'WAITING_DROP'
+                ? `${t.donor_nickname} — Dolaba Bırakma`
+                : t.phase === 'WAITING_PICKUP'
+                ? `${t.receiver_nickname} — Teslim Alma`
+                : t.phase === 'IN_USE_BY_RECEIVER'
+                ? `${t.receiver_nickname} — Kullanımda`
+                : `${t.receiver_nickname} — İade Bırakma`;
+
+              const withdrawBtnHtml = (t.phase === 'WAITING_PICKUP' && !isDoorOpen)
+                ? `<button class="btn btn-danger" onclick="withdrawRequest('${t.transaction_id}')">Talebi Geri Çek</button>`
+                : '';
+
+              const issueBtnHtml = t.issue_reported
+                ? `<button class="btn btn-outline" disabled style="font-size:0.78rem;">Sorun Bildirildi</button>`
+                : `<button class="btn btn-outline" style="font-size:0.78rem;" onclick="reportIssue('${t.transaction_id}')">Eksik/Farklı Ürün Bildir</button>`;
+
+              let actionArea = '';
+              if (t.phase === 'WAITING_DROP' || t.phase === 'WAITING_PICKUP' || t.phase === 'WAITING_RETURN_DROP') {
+                if (isDoorOpen) {
+                  const btnLabel = t.phase === 'WAITING_RETURN_DROP'
+                    ? 'İadeyi Bıraktım — Kapağı Kapat'
+                    : 'Kapağı Kapat';
+                  actionArea = `
+                    <div class="sub-panel" style="border-color:#86efac; background:#f0fdf4; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                      <div>
+                        <strong style="color:#166534;">Bölme #${t.compartment_id} Kapağı Açık</strong>
+                        <div style="font-size:0.82rem; color:#475569;">Kapatma süresi: <span class="timer-big" id="door_timer_${t.transaction_id}">${fmtMMSS(locker.door_remaining_seconds)}</span></div>
+                      </div>
+                      <button class="btn btn-green" onclick="closeDoor('${t.transaction_id}')">${btnLabel}</button>
+                    </div>`;
+                } else if (!t.otp_code || t.otp_remaining_seconds <= 0) {
+                  actionArea = `
+                    <div style="margin-top:10px; display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+                      <button class="btn btn-amber" onclick="requestOtp('${t.transaction_id}')">OTP Kodu Göster</button>
+                      ${withdrawBtnHtml}
+                      <span id="attempts_warn_${t.transaction_id}" style="color:var(--red); font-size:0.82rem;">
+                        ${t.failed_otp_attempts >= 5 ? '5 hatalı giriş nedeniyle önceki OTP iptal edildi.' : ''}
+                      </span>
+                    </div>`;
+                } else {
+                  actionArea = `
+                    <div class="sub-panel" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                      <div>
+                        <div>OTP Kodu: <strong style="font-size:1.2rem; color:#0f172a; letter-spacing:1px;">${t.otp_code}</strong></div>
+                        <div style="font-size:0.8rem; color:var(--muted);">
+                          Kalan süre: <span class="timer-big" id="otp_timer_${t.transaction_id}">${fmtMMSS(t.otp_remaining_seconds)}</span>
+                          | Deneme hakkı: <strong id="otp_attempts_${t.transaction_id}">${5 - t.failed_otp_attempts}/5</strong>
+                        </div>
+                      </div>
+                      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <input type="text" id="otp_input_${t.transaction_id}" placeholder="6 haneli OTP" style="width:155px;" onkeydown="if(event.key==='Enter') unlockLocker('${t.transaction_id}')" />
+                        <button class="btn btn-green" onclick="unlockLocker('${t.transaction_id}')">Kilidi Aç</button>
+                        ${withdrawBtnHtml}
+                      </div>
+                    </div>`;
+                }
+              } else if (t.phase === 'IN_USE_BY_RECEIVER') {
+                const overdueBtn = t.overdue_penalty_applied
+                  ? `<button class="btn btn-outline" disabled style="font-size:0.78rem;">Gecikme Cezası Uygulandı</button>`
+                  : `<button class="btn btn-danger" style="font-size:0.78rem;" onclick="simulateReturnOverdue('${t.transaction_id}')">24 Saat Gecikme Testi</button>`;
+
+                actionArea = `
+                  <div class="sub-panel">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+                      <div>
+                        <strong style="color:#1e40af;">İade Kalan Süre: <span class="timer-big" id="return_timer_${t.transaction_id}">${fmtHHMMSS(t.return_remaining_seconds)}</span></strong>
+                        <div style="font-size:0.8rem; color:var(--muted);">Teslim alan: <strong>${t.receiver_nickname}</strong> — 24 saat içinde dolaba iade edilmelidir.</div>
+                      </div>
+                      <button class="btn btn-amber" onclick="startReturn('${t.transaction_id}')">Eşyayı Dolaba İade Et</button>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; padding-top:8px; border-top:1px solid #e2e8f0;">
+                      ${issueBtnHtml}
+                      ${overdueBtn}
+                    </div>
+                  </div>`;
+              }
+              return `
+                <div class="inner-item">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                    <strong>${t.item_title} — ${t.item_condition} | Bölme #${t.compartment_id}</strong>
+                    <span class="status-pill pill-blue">${roleText}</span>
+                  </div>
+                  ${actionArea}
+                </div>`;
+            }).join('');
+        } else {
+          activeTransactions.forEach(t => {
+            const locker = data.lockers.find(l => l.compartment_id === t.compartment_id);
+            const otpTimerEl = document.getElementById(`otp_timer_${t.transaction_id}`);
+            if (otpTimerEl) otpTimerEl.innerText = fmtMMSS(t.otp_remaining_seconds);
+            const otpAttEl = document.getElementById(`otp_attempts_${t.transaction_id}`);
+            if (otpAttEl) otpAttEl.innerText = `${5 - t.failed_otp_attempts}/5`;
+            const doorTimerEl = document.getElementById(`door_timer_${t.transaction_id}`);
+            if (doorTimerEl && locker) doorTimerEl.innerText = fmtMMSS(locker.door_remaining_seconds);
+            const retTimerEl = document.getElementById(`return_timer_${t.transaction_id}`);
+            if (retTimerEl) retTimerEl.innerText = fmtHHMMSS(t.return_remaining_seconds);
+          });
+        }
+
+        document.getElementById('mqttLogsBody').innerHTML = data.mqttLogs.length === 0
+          ? '<tr><td colspan="4" style="color:var(--muted);">Henüz MQTT kaydı yok.</td></tr>'
+          : data.mqttLogs.map(m => `<tr><td>${m.time}</td><td><span class="status-pill ${m.direction.includes('SUNUCU ->') ? 'pill-amber' : 'pill-green'}">${m.direction}</span></td><td><code>${m.topic}</code></td><td><code>${m.payload}</code></td></tr>`).join('');
+      } catch (e) {}
+    }
+
+    refreshOverview();
+    setInterval(refreshOverview, 1000);
+  </script>
+</body>
+</html>

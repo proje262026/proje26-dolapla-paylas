@@ -1,0 +1,17 @@
+# Gizli ortam degiskenleri ve anahtarlar
+.env
+*.key
+*.pem
+
+# Yerel dagitim betigi (sunucu IP ve SSH anahtar yolu icerir)
+guncelle.bat
+
+# Node bagimliliklari ve loglar
+node_modules/
+*.log
+
+# Gecici ve ofis dosyalari
+*.xlsx
+~$*
+.DS_Store
+Thumbs.db
