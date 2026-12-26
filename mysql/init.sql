@@ -8,8 +8,9 @@ SET NAMES utf8mb4;
 -- 1. ANONİM KULLANICILAR TABLOSU
 CREATE TABLE IF NOT EXISTS users (
     anonim_id VARCHAR(36) PRIMARY KEY,              -- Rastgele atanan tekil UUID
-    email_hash CHAR(64) NOT NULL UNIQUE,            -- Kurumsal e-postanın tek yönlü SHA-256 özeti
-    nickname VARCHAR(50) NOT NULL,                  -- Eşleşmede görünecek takma ad
+    email_hash CHAR(64) NOT NULL UNIQUE,            -- Kurumsal e-postanın scrypt + pepper tek yönlü özeti
+    nickname VARCHAR(50) NOT NULL,                  -- Kullanıcı adı
+    password_hash VARCHAR(128) NULL DEFAULT NULL,   -- Rastgele tuz (salt) + scrypt şifre özeti
     r_success INT NOT NULL DEFAULT 0,               -- Başarılı işlem sayısı (r)
     s_fail INT NOT NULL DEFAULT 0,                  -- Başarısız işlem sayısı (s)
     active_requests_count INT NOT NULL DEFAULT 0,   -- Aynı anda açık talep sayısı (Maks: 2)

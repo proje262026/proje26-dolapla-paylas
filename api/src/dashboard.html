@@ -379,8 +379,22 @@
           <input type="email" id="regEmail" placeholder="ornek@ogr.eskisehir.edu.tr" onkeydown="if(event.key==='Enter') requestEmailVerification()" />
         </div>
         <div class="form-group">
-          <label>Takma Ad</label>
-          <input type="text" id="regNickname" placeholder="Takma ad" onkeydown="if(event.key==='Enter') requestEmailVerification()" />
+          <label>Kullanıcı Adı</label>
+          <input type="text" id="regNickname" placeholder="Kullanıcı adı" onkeydown="if(event.key==='Enter') requestEmailVerification()" />
+        </div>
+        <div class="form-group">
+          <label>Şifre</label>
+          <div class="pass-wrapper">
+            <input type="password" id="regPassword" placeholder="En az 6 karakter" onkeydown="if(event.key==='Enter') requestEmailVerification()" />
+            <button type="button" class="eye-btn" onclick="togglePassVisibility('regPassword', this)" title="Göster/Gizle"></button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Şifre Tekrar</label>
+          <div class="pass-wrapper">
+            <input type="password" id="regPasswordConfirm" placeholder="Şifreyi tekrar giriniz" onkeydown="if(event.key==='Enter') requestEmailVerification()" />
+            <button type="button" class="eye-btn" onclick="togglePassVisibility('regPasswordConfirm', this)" title="Göster/Gizle"></button>
+          </div>
         </div>
         <div class="form-group" style="display:flex; align-items:center; gap:8px; margin-top:6px;">
           <input type="checkbox" id="regKvkk" style="width:auto;" />
@@ -393,7 +407,7 @@
         <div id="verifyCodeBox" class="sub-panel" style="display:none; border-color:#93c5fd; background:#eff6ff;">
           <div style="font-size:0.84rem; color:#1e3a8a; margin-bottom:4px;">
             <strong id="verifyEmailLabel"></strong> adresine 6 haneli kod gönderildi.
-            Kalan süre: <strong id="verifyTimerLabel" style="font-family:monospace;">15:00</strong>
+            Kalan süre: <strong id="verifyTimerLabel" style="font-family:monospace;">03:00</strong>
           </div>
           <div style="font-size:0.76rem; color:#475569; margin-bottom:8px;">
             Gelen kutusunda görünmüyorsa Gereksiz/Spam klasörünü kontrol edin.
@@ -408,7 +422,7 @@
         <h2 style="margin-top:20px;">Kayıtlı Öğrenciler</h2>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>Takma Ad</th><th>scrypt Özet</th><th>r</th><th>s</th><th>İtibar (R)</th><th>Açık Talep</th><th>Kota</th></tr></thead>
+            <thead><tr><th>Kullanıcı Adı</th><th>scrypt Özet</th><th>r</th><th>s</th><th>İtibar (R)</th><th>Açık Talep</th><th>Kota</th></tr></thead>
             <tbody id="usersTableBody"></tbody>
           </table>
         </div>
@@ -681,16 +695,34 @@
     async function requestEmailVerification() {
       const email = document.getElementById('regEmail').value;
       const nickname = document.getElementById('regNickname').value;
+      const password = document.getElementById('regPassword').value;
+      const password_confirm = document.getElementById('regPasswordConfirm').value;
       const kvkk_consent = document.getElementById('regKvkk').checked;
+
+      if (!password || password.length < 6) {
+        showAlert('Şifre en az 6 karakter olmalıdır.', true);
+        return;
+      }
+      if (password !== password_confirm) {
+        showAlert('Girilen şifreler birbiriyle eşleşmiyor!', true);
+        return;
+      }
+
       const btn = document.getElementById('sendCodeBtn');
       btn.disabled = true;
       btn.innerText = 'Mail gönderiliyor...';
       try {
-        const { status, data } = await api('POST', '/api/auth/request-verification', { email, nickname, kvkk_consent });
+        const { status, data } = await api('POST', '/api/auth/request-verification', {
+          email,
+          nickname,
+          password,
+          password_confirm,
+          kvkk_consent
+        });
         if (status === 200 && data.verification_id) {
           activeVerificationId = data.verification_id;
-          verifyDeadlineMs = Date.now() + (data.expires_in_seconds || 900) * 1000;
-          document.getElementById('verifyTimerLabel').innerText = fmtMMSS(data.expires_in_seconds || 900);
+          verifyDeadlineMs = Date.now() + (data.expires_in_seconds || 180) * 1000;
+          document.getElementById('verifyTimerLabel').innerText = fmtMMSS(data.expires_in_seconds || 180);
           document.getElementById('verifyEmailLabel').innerText = data.masked_email || email;
           document.getElementById('verifyCodeBox').style.display = 'block';
           document.getElementById('verifyCodeInput').value = '';
@@ -728,6 +760,8 @@
         cancelVerification();
         document.getElementById('regEmail').value = '';
         document.getElementById('regNickname').value = '';
+        document.getElementById('regPassword').value = '';
+        document.getElementById('regPasswordConfirm').value = '';
         showAlert(data.message);
         refreshOverview();
       } else {

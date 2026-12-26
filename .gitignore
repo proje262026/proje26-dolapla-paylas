@@ -2,6 +2,8 @@
 .env
 *.key
 *.pem
+mosquitto/config/certs/
+mosquitto/config/passwd
 
 # Yerel dagitim betigi (sunucu IP ve SSH anahtar yolu icerir)
 guncelle.bat

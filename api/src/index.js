@@ -144,6 +144,10 @@ async function ensureSchemaColumns() {
   } catch (e) {}
 
   try {
+    await dbPool.query('ALTER TABLE users ADD COLUMN password_hash VARCHAR(128) NULL DEFAULT NULL AFTER nickname');
+  } catch (e) {}
+
+  try {
     await dbPool.query(`
       ALTER TABLE items
       MODIFY COLUMN status ENUM(
@@ -173,6 +177,23 @@ function hashInstitutionalEmail(email) {
   return crypto
     .scryptSync(normalized, pepper, 32, { N: 16384, r: 8, p: 1 })
     .toString('hex');
+}
+
+function hashUserPassword(password) {
+  // Her öğrenci şifresi için rastgele 16 byte tuz (salt) + scrypt ile tek yönlü özet üretilir
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(password), salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyUserPassword(password, storedHash) {
+  if (!storedHash || !storedHash.includes(':')) return false;
+  const [salt, keyHex] = storedHash.split(':');
+  if (!salt || !keyHex) return false;
+  const derivedBuf = crypto.scryptSync(String(password), salt, 32, { N: 16384, r: 8, p: 1 });
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  if (derivedBuf.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derivedBuf, keyBuf);
 }
 
 async function getSmtpConfig() {
@@ -475,7 +496,7 @@ app.get('/api/kvkk/text', (req, res) => {
       },
       {
         heading: '2. Tasarım Gereği Gizlilik, E-Posta Doğrulama ve Kriptografik Koruma (scrypt + Pepper)',
-        body: 'Sistemde ad, soyad, T.C. kimlik numarası, telefon numarası ve öğrenci numarası gibi doğrudan kimlik tanımlayıcı veriler TOPLANMAZ. Kayıt sırasında kurumsal mensubiyeti doğrulamak amacıyla girilen @ogr.eskisehir.edu.tr adresine 15 dakika geçerli 6 haneli tek kullanımlık doğrulama kodu gönderilir; açık e-posta adresi yalnızca bu doğrulama süresince geçici bellekte (RAM) tutulur ve doğrulama tamamlandığı anda kalıcı olarak silinir. Veritabanına açık e-posta yazılmaz; mükerrer kaydı önlemek için düz SHA-256 yerine kaba kuvvet (brute-force) ve sözlük saldırılarına karşı dirençli, bellek-yoğun (memory-hard) scrypt anahtar türetme fonksiyonu (N=16384, r=8, p=1) ve veritabanından ayrı tutulan gizli sunucu anahtarı (pepper) ile üretilen tek yönlü özet saklanır.'
+        body: 'Sistemde ad, soyad, T.C. kimlik numarası, telefon numarası ve öğrenci numarası gibi doğrudan kimlik tanımlayıcı veriler TOPLANMAZ. Kayıt sırasında kurumsal mensubiyeti doğrulamak amacıyla girilen @ogr.eskisehir.edu.tr adresine 3 dakika geçerli 6 haneli tek kullanımlık doğrulama kodu gönderilir; açık e-posta adresi yalnızca bu doğrulama süresince geçici bellekte (RAM) tutulur ve doğrulama tamamlandığı anda kalıcı olarak silinir. Veritabanına açık e-posta yazılmaz; mükerrer kaydı önlemek için düz SHA-256 yerine kaba kuvvet (brute-force) ve sözlük saldırılarına karşı dirençli, bellek-yoğun (memory-hard) scrypt anahtar türetme fonksiyonu (N=16384, r=8, p=1) ve veritabanından ayrı tutulan gizli sunucu anahtarı (pepper) ile üretilen tek yönlü özet saklanır.'
       },
       {
         heading: '3. Takma Adlandırılmış Kişisel Veri Niteliği ve İşleme Amaçları',
@@ -601,6 +622,7 @@ app.post('/api/test/reset-all', requireAdminAuth, async (req, res) => {
           anonim_id VARCHAR(36) PRIMARY KEY,
           email_hash CHAR(64) NOT NULL UNIQUE,
           nickname VARCHAR(50) NOT NULL,
+          password_hash VARCHAR(128) NULL DEFAULT NULL,
           r_success INT NOT NULL DEFAULT 0,
           s_fail INT NOT NULL DEFAULT 0,
           active_requests_count INT NOT NULL DEFAULT 0,
@@ -736,23 +758,35 @@ app.post('/api/auth/check-email', async (req, res) => {
 // [POST] /api/auth/request-verification -> 1. Adım: Okul e-postasına 6 haneli doğrulama kodu gönderir
 app.post('/api/auth/request-verification', async (req, res) => {
   try {
-    const { email, nickname, kvkk_consent } = req.body;
+    const { email, nickname, password, password_confirm, kvkk_consent } = req.body;
     if (!isValidEstuEmail(email)) {
       return res.status(400).json({ error: 'Sisteme yalnızca geçerli bir @ogr.eskisehir.edu.tr uzantılı öğrenci e-postası ile kayıt olunabilir!' });
+    }
+    if (!nickname || nickname.trim().length < 2) {
+      return res.status(400).json({ error: 'Lütfen en az 2 karakterli bir kullanıcı adı giriniz.' });
+    }
+    if (!password || String(password).length < 6) {
+      return res.status(400).json({ error: 'Şifre en az 6 karakter olmalıdır.' });
+    }
+    if (String(password) !== String(password_confirm || '')) {
+      return res.status(400).json({ error: 'Girilen şifreler birbiriyle eşleşmiyor!' });
     }
     if (kvkk_consent !== true) {
       return res.status(400).json({ error: 'KVKK aydınlatma metni ve açık rıza onayı zorunludur!' });
     }
-    if (!nickname || nickname.trim().length < 2) {
-      return res.status(400).json({ error: 'Lütfen en az 2 karakterli bir takma ad giriniz.' });
-    }
 
     const cleanEmail = email.trim().toLowerCase();
+    const cleanNickname = nickname.trim();
     const emailHash = hashInstitutionalEmail(cleanEmail);
 
     const [existing] = await dbPool.execute('SELECT anonim_id FROM users WHERE email_hash = ?', [emailHash]);
     if (existing.length > 0) {
       return res.status(409).json({ error: 'Bu kurumsal e-posta adresiyle zaten bir hesap oluşturulmuş!' });
+    }
+
+    const [existingNick] = await dbPool.execute('SELECT anonim_id FROM users WHERE LOWER(nickname) = LOWER(?)', [cleanNickname]);
+    if (existingNick.length > 0) {
+      return res.status(409).json({ error: 'Bu kullanıcı adı zaten alınmış! Lütfen farklı bir kullanıcı adı seçiniz.' });
     }
 
     const smtpCfg = await getSmtpConfig();
@@ -762,9 +796,10 @@ app.post('/api/auth/request-verification', async (req, res) => {
       });
     }
 
+    const passwordHash = hashUserPassword(password);
     const code = generateOTP();
     const verificationId = crypto.randomUUID();
-    const verifyTtlSeconds = 15 * 60; // 15 dakika (üniversite mail gecikmelerini telafi etmek için)
+    const verifyTtlSeconds = 3 * 60; // 3 dakika (180 saniye)
     const expiresAt = Date.now() + verifyTtlSeconds * 1000;
 
     await sendSmtpEmail({
@@ -775,23 +810,24 @@ app.post('/api/auth/request-verification', async (req, res) => {
       to: cleanEmail,
       subject: 'proje26 - Öğrenci E-Posta Doğrulama Kodu',
       text: [
-        `Merhaba ${nickname.trim()},`,
+        `Merhaba ${cleanNickname},`,
         '',
         'Dolapla Paylaş sistemine kayıt olabilmek için 6 haneli doğrulama kodunuz:',
         '',
         `    ${code}`,
         '',
-        'Bu kod 15 dakika boyunca geçerlidir ve yalnızca tek sefer kullanılabilir.',
+        'Bu kod 3 dakika boyunca geçerlidir ve yalnızca tek sefer kullanılabilir.',
         'Eğer bu kayıt talebini siz yapmadıysanız bu e-postayı dikkate almayınız.',
         '',
         'Not: E-posta adresiniz veritabanında açık metin olarak saklanmaz; doğrulama sonrası yalnızca scrypt kriptografik özeti tutulur.'
       ].join('\n')
     });
 
-    // Geçici kayıt yalnızca RAM'de tutulur ve 15 dakika sonra otomatik silinir
+    // Geçici kayıt yalnızca RAM'de tutulur (açık şifre tutulmaz, sadece scrypt özeti) ve 3 dakika sonra silinir
     pendingRegistrations.set(verificationId, {
       emailHash,
-      nickname: nickname.trim(),
+      nickname: cleanNickname,
+      passwordHash,
       code,
       expiresAt,
       attempts: 0
@@ -802,7 +838,7 @@ app.post('/api/auth/request-verification', async (req, res) => {
     const masked = `${localPart.slice(0, 2)}***@${domainPart}`;
 
     res.json({
-      message: `6 haneli doğrulama kodu ${masked} adresine gönderildi. Okul e-postanızı (Gelen Kutusu veya Gereksiz/Spam) kontrol edip kodu 15 dakika içinde giriniz.`,
+      message: `6 haneli doğrulama kodu ${masked} adresine gönderildi. Okul e-postanızı (Gelen Kutusu veya Gereksiz/Spam) kontrol edip kodu 3 dakika içinde giriniz.`,
       verification_id: verificationId,
       masked_email: masked,
       expires_in_seconds: verifyTtlSeconds
@@ -817,13 +853,13 @@ app.post('/api/auth/verify-register', async (req, res) => {
   try {
     const { verification_id, code } = req.body;
     if (!verification_id || !pendingRegistrations.has(verification_id)) {
-      return res.status(410).json({ error: 'Doğrulama oturumu bulunamadı veya 15 dakikalık süresi doldu. Lütfen tekrar kod isteyiniz.' });
+      return res.status(410).json({ error: 'Doğrulama oturumu bulunamadı veya 3 dakikalık süresi doldu. Lütfen tekrar kod isteyiniz.' });
     }
 
     const pending = pendingRegistrations.get(verification_id);
     if (Date.now() > pending.expiresAt) {
       pendingRegistrations.delete(verification_id);
-      return res.status(410).json({ error: 'Doğrulama kodunun 15 dakikalık süresi doldu! Lütfen yeni doğrulama kodu isteyiniz.' });
+      return res.status(410).json({ error: 'Doğrulama kodunun 3 dakikalık süresi doldu! Lütfen yeni doğrulama kodu isteyiniz.' });
     }
 
     if (String(pending.code) !== String(code || '').trim()) {
@@ -841,11 +877,16 @@ app.post('/api/auth/verify-register', async (req, res) => {
       pendingRegistrations.delete(verification_id);
       return res.status(409).json({ error: 'Bu e-posta adresiyle zaten kayıt tamamlanmış!' });
     }
+    const [existingNick] = await dbPool.execute('SELECT anonim_id FROM users WHERE LOWER(nickname) = LOWER(?)', [pending.nickname]);
+    if (existingNick.length > 0) {
+      pendingRegistrations.delete(verification_id);
+      return res.status(409).json({ error: 'Bu kullanıcı adı az önce başka biri tarafından alınmış! Lütfen farklı bir kullanıcı adı ile tekrar deneyiniz.' });
+    }
 
     const anonimId = crypto.randomUUID();
     await dbPool.execute(
-      'INSERT INTO users (anonim_id, email_hash, nickname, kvkk_consent) VALUES (?, ?, ?, ?)',
-      [anonimId, pending.emailHash, pending.nickname, true]
+      'INSERT INTO users (anonim_id, email_hash, nickname, password_hash, kvkk_consent) VALUES (?, ?, ?, ?, ?)',
+      [anonimId, pending.emailHash, pending.nickname, pending.passwordHash, true]
     );
 
     // RAM'deki geçici kaydı anında sil
@@ -857,6 +898,51 @@ app.post('/api/auth/verify-register', async (req, res) => {
       nickname: pending.nickname,
       reputation_R: 0.5,
       quota: { max_active_requests: 2, semester_limit: 5, semester_used: 0 }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// [POST] /api/auth/login -> Mobil uygulama için kurumsal e-posta veya kullanıcı adı + şifre ile öğrenci girişi
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { identifier, email, nickname, password } = req.body;
+    const rawId = (identifier || email || nickname || '').trim();
+    if (!rawId || !password) {
+      return res.status(400).json({ error: 'Kurumsal e-posta (veya kullanıcı adı) ve şifre zorunludur.' });
+    }
+
+    let rows;
+    if (rawId.includes('@')) {
+      const emailHash = hashInstitutionalEmail(rawId);
+      [rows] = await dbPool.execute(
+        'SELECT anonim_id, nickname, password_hash, r_success, s_fail, active_requests_count, semester_quota_limit, semester_used_quota FROM users WHERE email_hash = ?',
+        [emailHash]
+      );
+    } else {
+      [rows] = await dbPool.execute(
+        'SELECT anonim_id, nickname, password_hash, r_success, s_fail, active_requests_count, semester_quota_limit, semester_used_quota FROM users WHERE LOWER(nickname) = LOWER(?)',
+        [rawId]
+      );
+    }
+
+    if (rows.length === 0 || !verifyUserPassword(password, rows[0].password_hash)) {
+      return res.status(401).json({ error: 'E-posta/kullanıcı adı veya şifre hatalı!' });
+    }
+
+    const u = rows[0];
+    res.json({
+      message: `Hoş geldiniz, ${u.nickname}.`,
+      anonim_id: u.anonim_id,
+      nickname: u.nickname,
+      reputation_R: calculateBetaReputation(u.r_success, u.s_fail),
+      quota: {
+        active_requests_count: u.active_requests_count,
+        max_active_requests: 2,
+        semester_limit: u.semester_quota_limit,
+        semester_used: u.semester_used_quota
+      }
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
